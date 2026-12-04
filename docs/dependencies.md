@@ -19,6 +19,20 @@ esp_lcd_touch_gt911 1.1.3.
 
 ## Firmware build
 
+NaWFstore is a separate public repository registered through
+`EXTRA_COMPONENT_DIRS`, rather than a local copy in `lib`. Clone it beside MAIN
+and select the verified revision before building:
+
+```powershell
+git clone https://github.com/NaBrIks/NaWFstore.git ../NaWFstore
+git -C ../NaWFstore checkout d03f28c8d8c753a77d795047134c0469020c1c01
+```
+
+An explicitly supplied `NAWFSTORE_COMPONENT_DIR` CMake cache path selects a
+checkout in another directory. The NWF1 codec in this revision preserves the
+existing stored format; native Debug tests cover the portable core, console
+and NVS generations.
+
 The checked-in `platformio.ini` pins Espressif32 8.0.0 and the toolchains. Its
 `symlink://` entry requires an existing ESP-IDF 5.5.6 PlatformIO package under
 `${platformio.packages_dir}/framework-espidf-v5.5.6`. Provision that SDK before
@@ -74,3 +88,13 @@ An isolated checkout of `4e97f7e` with the current application changes built
 2,656,201 bytes of flash usage and 63,588 bytes of static RAM. The generators
 reproduced the tracked project CBOR, appearance CBOR and embedded HTML byte for
 byte. Verification covered compilation, linking and asset generation.
+
+## Validation on 2026-12-04
+
+The `s3-antenna` firmware built with ESP-IDF 5.5.6, the pinned managed
+components and NaWFstore at the revision above. The profile uses the verified
+GPIO48 LED connection and the NaBootloader service/application partition map.
+The three MAIN host tests and all four NaWFstore Debug tests passed. The
+Windows debug web server also built for .NET 11 with existing warnings.
+These checks do not establish RF reception quality or validate every board
+profile. See [antenna test limits](antenna-test.md).

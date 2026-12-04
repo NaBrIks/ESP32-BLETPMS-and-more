@@ -98,10 +98,11 @@ direct_dependencies:
 - espressif/cbor
 - espressif/esp_lcd_touch
 - espressif/esp_lcd_touch_gt911
+- idf
 - lvgl/lvgl
 - nabtools
 - nacboruiforlvgl
 - nawserver
-manifest_hash: b3ee441f07a0dcb144837465b1bf879d6e12ceb988700b50c7e572013ee2919f
+manifest_hash: d55b55f3e040fd33e8f6282b2dd0bca418a1984d92472cc007c877882f4a3697
 target: esp32s3
 version: 2.0.0

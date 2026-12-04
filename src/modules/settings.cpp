@@ -12,6 +12,7 @@
 #include <deque>
 #include <dirent.h>
 #include <esp_log.h>
+#include <esp_mac.h>
 #include <esp_random.h>
 #include <esp_spiffs.h>
 #include <esp_timer.h>
@@ -44,7 +45,10 @@ namespace application
 			std::optional<KnownSensor> discovered;
 		};
 		std::deque<Job> jobs;
-		std::deque<std::string> logs;
+		std::deque<std::string> logs, signal_logs;
+		uint32_t signal_dropped{};
+		std::string signal_error;
+		std::string receiver_id;
 		std::deque<Value> results;
 		Value from_json(const cJSON *p, unsigned depth = 0)
 		{
@@ -237,7 +241,39 @@ namespace application
 				return fail("revision_conflict");
 
 			const auto op = string_value(member(v, "op"));
-			if(op == "radio.put")
+			if(op == "signal.put")
+			{
+				++s.signal_run;
+				s.signal_label = string_value(member(v, "label"));
+				if(s.signal_label.empty() || s.signal_label.size() > 48 ||
+					std::any_of(s.signal_label.begin(), s.signal_label.end(), [](unsigned char c) { return c < 32; }))
+					return fail("signal_label_invalid");
+			}
+			else if(op == "configured.import")
+			{
+				auto configured = default_settings();
+				if(configured.known.empty()) return fail("configured_set_missing");
+				for(auto &k : configured.known)
+				{
+					auto found = std::find_if(s.known.begin(), s.known.end(), [&](auto &x) { return x.id == k.id; });
+					if(found == s.known.end()) s.known.push_back(k);
+					else if(found->code != k.code || found->driver != k.driver) return fail("configured_identity_conflict");
+				}
+				auto car = std::find_if(s.garage.begin(), s.garage.end(), [&](auto &x) {
+					return x.name == configured.garage.front().name;
+				});
+				if(car == s.garage.end())
+				{
+					auto vehicle = configured.garage.front();
+					unsigned suffix = 1;
+					do { vehicle.id = "vehicle-" + std::to_string(suffix++); }
+					while(std::any_of(s.garage.begin(), s.garage.end(), [&](auto &x) { return x.id == vehicle.id; }));
+					s.garage.push_back(vehicle);
+					car = s.garage.end() - 1;
+				}
+				s.active = car->id;
+			}
+			else if(op == "radio.put")
 			{
 				const auto seconds = integer_value(member(v, "wifiWindowSeconds"), -1);
 				const auto interval = integer_value(member(v, "bleIntervalMs"), -1);
@@ -370,15 +406,15 @@ namespace application
 			return true;
 		}
 
-		void write_logs(std::deque<std::string> &batch)
+		void write_logs(std::deque<std::string> &batch, bool signal = false)
 		{
 			if(batch.empty())
 				return;
 
 			auto failed = [&](const char *why) {
 					std::lock_guard l(shared_mutex);
-					journal_dropped += batch.size();
-					journal_error = why;
+					(signal ? signal_dropped : journal_dropped) += batch.size();
+					(signal ? signal_error : journal_error) = why;
 				};
 			if(!mounted)
 			{
@@ -398,19 +434,26 @@ namespace application
 			}
 
 			struct stat st {};
-			const auto path = root + "tpms.diag.0";
-			if(stat(path.c_str(), &st) == 0 && size_t(st.st_size) + bytes > log_limit)
+			const auto prefix = root + (signal ? "tpms.rssi." : "tpms.diag.");
+			const auto path = prefix + "0";
+			const size_t limit = signal ? 262144 : log_limit;
+			if(stat(path.c_str(), &st) == 0 && size_t(st.st_size) + bytes > limit)
 			{
-				if(remove((root + "tpms.diag.1").c_str()) && errno != ENOENT)
+				const int last = signal ? 3 : 1;
+				if(remove((prefix + std::to_string(last)).c_str()) && errno != ENOENT)
 				{
 					failed("journal_remove");
 					return;
 				}
 
-				if(rename(path.c_str(), (root + "tpms.diag.1").c_str()))
+				for(int index = last - 1; index >= 0; --index)
 				{
-					failed("journal_rotate");
-					return;
+					if(rename((prefix + std::to_string(index)).c_str(),
+						(prefix + std::to_string(index + 1)).c_str()) && errno != ENOENT)
+					{
+						failed("journal_rotate");
+						return;
+					}
 				}
 			}
 
@@ -442,10 +485,11 @@ namespace application
 
 		void worker(void *)
 		{
+			uint64_t next_signal_flush{};
 			for(;;)
 			{
 				Job job{};
-				std::deque<std::string> batch;
+				std::deque<std::string> batch, signal_batch;
 				{
 					std::lock_guard l(shared_mutex);
 					if(!jobs.empty())
@@ -455,6 +499,12 @@ namespace application
 					}
 
 					batch.swap(logs);
+					const uint64_t now = esp_timer_get_time() / 1000;
+					if(now >= next_signal_flush)
+					{
+						signal_batch.swap(signal_logs);
+						next_signal_flush = now + 1000;
+					}
 				}
 				if(job.id)
 				{
@@ -492,6 +542,7 @@ namespace application
 				{
 					std::lock_guard l(fs_mutex);
 					write_logs(batch);
+					write_logs(signal_batch, true);
 				}
 				vTaskDelay(pdMS_TO_TICKS(100));
 			}
@@ -612,6 +663,8 @@ namespace application
 			{"wifiWindowSeconds", s.wifi_window_seconds},
 			{"bleIntervalMs", s.ble_interval_ms}, {"bleWindowMs", s.ble_window_ms},
 			{"nativeTheme", s.native_theme}, {"wifiEnabled", s.wifi_enabled},
+			{"signalLabel", s.signal_label},
+			{"signalRun", s.signal_run},
 			{"active", s.active},
 			{"known", known},
 			{"garage", cars}};
@@ -633,6 +686,20 @@ namespace application
 			return fail("settings_revision");
 
 		s.revision = uint32_t(rev);
+		if(!std::holds_alternative<std::monostate>(member(v, "signalRun").value))
+		{
+			const auto run = integer_value(member(v, "signalRun"), -1);
+			if(run < 0 || run > 0xffffffff) return fail("signal_run_invalid");
+
+			s.signal_run = uint32_t(run);
+		}
+		if(!std::holds_alternative<std::monostate>(member(v, "signalLabel").value))
+		{
+			s.signal_label = string_value(member(v, "signalLabel"));
+			if(s.signal_label.empty() || s.signal_label.size() > 48 ||
+				std::any_of(s.signal_label.begin(), s.signal_label.end(), [](unsigned char c) { return c < 32; }))
+				return fail("signal_label_invalid");
+		}
 		for(auto [key, target]:{std::pair{"wifiEnabled", &s.wifi_enabled}})
 		{
 			const auto &value = member(v, key);
@@ -787,7 +854,7 @@ namespace application
 	{
 		Settings s;
 		s.active = "vehicle-1";
-		Vehicle c{"vehicle-1", "Лето", {{"Передняя", {}}, {"Задняя", {}}}};
+		Vehicle c{"vehicle-1", sensor_set, {{"Передняя", {}}, {"Задняя", {}}}};
 		for(size_t i = 0; i < configured_sensors.size(); ++i)
 		{
 			auto &k = configured_sensors[i];
@@ -812,6 +879,12 @@ namespace application
 	void storage_start()
 	{
 		boot_id = esp_random();
+		uint8_t mac[6]{};
+		ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_WIFI_STA));
+		char receiver[18];
+		snprintf(receiver, sizeof(receiver), "%02X:%02X:%02X:%02X:%02X:%02X",
+			mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+		receiver_id = receiver;
 		current = default_settings();
 		esp_vfs_spiffs_conf_t cfg{};
 		cfg.base_path = "/project";
@@ -924,6 +997,8 @@ namespace application
 			{"journalError", journal_error},
 			{"journalFileBytes", log_limit},
 			{"journalFiles", 2},
+			{"signalDropped", signal_dropped}, {"signalError", signal_error},
+			{"signalQueued", signal_logs.size()}, {"signalFileBytes", 262144}, {"signalFiles", 4},
 			{"namespace", "tpms."}};
 	}
 
@@ -978,6 +1053,18 @@ namespace application
 
 		logs.push_back("{\"boot\":" + std::to_string(boot_id) +
 		    ",\"record\":" + line + "}");
+	}
+
+	void signal_journal(std::string line)
+	{
+		std::lock_guard l(shared_mutex);
+		if(line.size() > 3072 || signal_logs.size() >= 128)
+		{
+			++signal_dropped;
+			return;
+		}
+		signal_logs.push_back("{\"boot\":" + std::to_string(boot_id) + ",\"receiver\":\"" + receiver_id +
+			"\",\"record\":" + line + "}");
 	}
 
 	Value files_list()

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 #include "wifi.hpp"
 #include "modules/web/web.hpp"
+#include "modules/boot_service.hpp"
 #include <NaWFstore/NaWFstore.hpp>
 #include <NaWFstore/NvsProfileStore.hpp>
 #include <NaWFstore/EspIdfWifiDriver.hpp>
@@ -61,7 +62,7 @@ namespace
 #endif
 	NaWFstore::EspIdfWifiDriver driver;
 	NaWFstore::EspClock clock_source;
-	NaWFstore::Manager manager(store, driver, clock_source);
+	NaWFstore::Manager manager(store, driver, clock_source, NaWFstore::StartupPolicy::stored);
 	std::mutex guard;
 	struct Pending { uint32_t ticket; Value command; uint64_t not_before; };
 	std::deque<Pending> commands;
@@ -268,13 +269,16 @@ namespace
 			if(arguments.size() == 1) return lvgl_cbor::data_value_json(web_probe());
 
 			if(arguments.size() == 2 && arguments[1] == "status") return lvgl_cbor::data_value_json(web_status());
+			if(arguments.size() == 2 && arguments[1] == "state") return web_application_snapshot();
+			if(arguments.size() == 2 && arguments[1] == "bootloader")
+				return lvgl_cbor::data_value_json(Value::Object{{"queued", application::request_boot_service()}});
 
 			if(arguments.size() == 2 && (arguments[1] == "on" || arguments[1] == "off"))
 			{
 				web_request(arguments[1] == "on");
 				return "Web request queued (session only)";
 			}
-			return "wifi web [status|on|off]";
+			return "wifi web [status|state|bootloader|on|off]";
 		}
 
 		if(op == "status") return lvgl_cbor::data_value_json(wifi_status());

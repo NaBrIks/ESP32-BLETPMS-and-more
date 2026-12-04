@@ -150,8 +150,39 @@ $('saveRadio').onclick=async()=>{
  if(!await wifiPerform({op:'startup',enabled:$('wifiBoot').checked,seconds:Number($('wifiWindow').value)}))return;
  await perform({op:'radio.put',wifiEnabled:settings.wifiEnabled??true,wifiWindowSeconds:settings.wifiWindowSeconds??0,bleIntervalMs:Number($('bleInterval').value),bleWindowMs:Number($('bleWindow').value)},()=>radioDirty=false);
 };
+Object.assign(translations,{'Опыт':'Run','Среднее':'Mean','Серии':'Bursts','Пауза max, с':'Max gap, s','Ждём NTP':'Waiting for NTP'});
+$('signalSave').onclick=()=>perform({op:'signal.put',label:$('signalLabel').value.trim()});
+$('signalFiles').onclick=()=>switchPage('files');
+$('signalInfo').onclick=()=>details('RSSI',JSON.stringify({signal:state.signal,ble:state.ble,wifi:state.wifi,storage:state.storage,burstGapMs:2000,files:'tpms.rssi.0 ... tpms.rssi.3; JSONL; unixMs UTC; null before NTP'},null,2));
+function renderSignal(){
+ const signal=state.signal||{},fs=state.storage||{};
+ if(document.activeElement!==$('signalLabel'))$('signalLabel').value=signal.label||settings.signalLabel||'baseline';
+ $('signalClock').textContent=signal.ntpReady?'NTP ✓':T('Ждём NTP');
+ $('signalClock').className='mono '+(signal.ntpReady?'ok':'muted');
+ $('signalHealth').textContent='FS '+(fs.mounted&&!fs.signalError?'✓':'×')+' / drop '+(fs.signalDropped||0);
+ $('signalHealth').className='mono '+(fs.signalError||fs.signalDropped?'error':'');
+ tableRows($('signalRows'),signal.rows||[],(s,i)=>s.code+':'+i,(tr,s)=>{cell(tr,0,s.position);cell(tr,1,code(s.code),'mono');for(const [i,key,d]of [[2,'last',0],[3,'min',0],[4,'max',0],[5,'mean',1],[6,'packets',0],[7,'bursts',0]])cell(tr,i,fmt(s[key],d),'number');cell(tr,8,s.packets?age(s.lastMs):'—','number');cell(tr,9,s.packets?fmt(s.maxGapMs/1000,1):'—','number');});
+}
+$('enterBootloader').onclick=async()=>{
+ const button=$('enterBootloader');button.disabled=true;
+ try{
+  const result=await api('/api/bootloader',{method:'POST'});
+  if(!result.queued)throw Error('bootloader_not_available');
+  opState('NaBootloader','pending');
+  for(let i=0;i<60;i++){
+   await new Promise(r=>setTimeout(r,1000));
+   let ready;try{ready=await fetch('/api/bootloader/status',{cache:'no-store',signal:AbortSignal.timeout(2000)});}catch{continue;}
+   if(!ready.ok)continue;
+   if((await ready.text()).trim()!=='NaBootloader')throw Error('bootloader_identity_mismatch');
+   location.assign('/bootloader');return;
+  }
+  throw Error('bootloader_timeout');
+ }catch(e){opState(T('Ошибка')+': '+e.message,'error');button.disabled=false;}
+};
 function renderState(){
+ $('enterBootloader').hidden=!state.bootloader?.available;
  renderRadio();
+ renderSignal();
  renderHomeVehicle();
  $('ip').textContent='IP '+(state.ip||'—');$('connection').textContent=T(connected?'Подключено':'Нет связи');$('connection').className=connected?'ok':'error';
  const car=settings.garage.find(c=>c.id===settings.active);$('vehicleTitle').textContent=car?.name||T('Нет машин');$('btStatus').textContent=(state.scan||'—')+' · '+(state.scanMode||'—');

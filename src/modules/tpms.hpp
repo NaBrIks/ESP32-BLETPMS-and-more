@@ -9,5 +9,6 @@ namespace application
 	    const NaBTools::runtime::TomTomPacket &);
 	void poll_tpms_search(State &);
 	void request_tpms_search(bool active);
+	uint32_t tpms_known_reports();
 	Value tpms_catalog(const State &);
 } // namespace application

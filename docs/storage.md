@@ -6,6 +6,8 @@ Never format on mount failure, erase NVS, upload a complete filesystem image or 
 
 Wi-Fi profiles are separate from this filesystem contract. NaWFstore uses the existing `nvs` partition and only its `nawfstore` namespace, keys `cfg0` and `cfg1`. Each bounded binary blob starts with `NWF1`, followed by a little-endian generation, startup policy, length-prefixed profiles and CRC32. Save writes the inactive key, commits and verifies readback before publishing; the previous generation remains. Invalid existing configurations are reported without replacing them with compiled defaults. Credentials are not encrypted by this serialization format; NVS encryption is a separate device configuration. NaWFstore never formats SPIFFS or erases NVS.
 
+On the shared LCD7 preserve the installed NVS at 0x9000, size 0x6000 (24 KiB), and its existing OTA layout. NaWFstore defaults to five profiles for new additions and preserves previously stored configurations with up to eight. MAIN explicitly uses the stored startup policy. Other firmware can use the same profiles with its own startup policy.
+
 | Namespace | Owner | Use |
 |---|---|---|
 | `tpms.cfg.0`, `tpms.cfg.1` | MAIN TPMS | Complete known-instrument registry, garage and wheel assignments |
@@ -56,6 +58,14 @@ The vehicle is a top view with an upward front marker and stacked axle modules. 
 Each vehicle occupies a bounded outlined block. Its preferred width depends on the widest axle, not the browser width: 112 px for a single place, otherwise 84 px per place plus 120 px for the axle gap and block padding. Narrow viewports can reduce the center gap; dense axles retain readable tire sizes and scroll horizontally. All axles share the same block width.
 
 ## Diagnostics and browser
+
+The antenna test adds a separate `tpms.rssi.0`–`.3` JSONL journal: four 256 KiB
+segments, a 128-record queue and one-second flush batches on the same storage
+worker. It records every parsed report, without the general diagnostic journal's
+six-hour deadline. The common filesystem mutex and 1 MiB reserve still apply.
+Queue/storage losses are exposed as `signalDropped` / `signalError`. See
+[time anchors and measurement semantics](antenna-test.md). The settings slots
+also retain the free-text `signalLabel` and the run counter `signalRun`.
 
 The read-only browser lists and downloads all shared files in chunks, including binary catalogs. It has no generic upload, delete or format endpoint. `/api/file` rejects traversal. Concurrent downloads of a growing diagnostic file are best-effort; download after the trip with the board powered and radio quiet for a consistent final segment.
 

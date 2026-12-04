@@ -6,6 +6,8 @@
 #include "modules/diagnostic/diagnostic.hpp"
 #include "modules/lcd/dashboard.hpp"
 #include "modules/tpms.hpp"
+#include "modules/signal.hpp"
+#include "modules/boot_service.hpp"
 #include <NaWServer/backends/esp_idf_tcp.h>
 #include <NaWServer/backends/tcp.h>
 #include <NaWServer/backends/tcp_sse.h>
@@ -42,7 +44,7 @@ namespace
 	FixedBasicAuthenticator users("1", "1");
 	AuthMiddleware authenticate(users);
 	AccessMiddleware authorize;
-	auto private_http = makeChain(authenticate, authorize);
+	auto private_http = makeHeaderChain(authenticate, authorize);
 	constexpr auto authenticated_http = AccessPolicy::authenticated();
 
 	SendResult static_text(Response &response, const char *text, const char *type)
@@ -56,38 +58,38 @@ namespace
 		+[](Response &r) {
 		return static_text(r, index_start, "text/html; charset=utf-8");
 		},
-		private_http, authenticated_http);
+		{}, authenticated_http, {}, private_http);
 	Route index_alias(
 		"/index2", HttpMethod::Get,
 		+[](Response &r) {
 		return static_text(r, index_start, "text/html; charset=utf-8");
 		},
-		private_http, authenticated_http);
+		{}, authenticated_http, {}, private_http);
 	Route ble_page(
 		"/ble", HttpMethod::Get,
 		+[](Response &r) {
 		return static_text(r, ble_start, "text/html; charset=utf-8");
 		},
-		private_http, authenticated_http);
+		{}, authenticated_http, {}, private_http);
 	Route home_page(
 		"/", HttpMethod::Get,
 		+[](Response &r) {
 		return static_text(r, ble_start, "text/html; charset=utf-8");
 		},
-		private_http, authenticated_http);
+		{}, authenticated_http, {}, private_http);
 #if NAWFSTORE_WITH_WEB
 	Route setup_page("/setup", HttpMethod::Get,
 	    +[](Response &r) {
 	    return static_text(r, ble_start, "text/html; charset=utf-8");
 		},
-	    private_http, authenticated_http);
+	    {}, authenticated_http, {}, private_http);
 #endif
 	Route stylesheet(
 		"/css.css", HttpMethod::Get,
 		+[](Response &r) {
 		return static_text(r, css_start, "text/css; charset=utf-8");
 		},
-		private_http, authenticated_http);
+		{}, authenticated_http, {}, private_http);
 	WebSocketEndpoint websocket("/ws", {16384, 2, 4, 32768});
 	tcp::IdfTransport transport;
 	TcpOptions options()
@@ -169,12 +171,9 @@ namespace
 		return opened.result;
 	}
 
-	Route state_route("/api/state", HttpMethod::Get, get_snapshot, private_http,
-	    authenticated_http);
-	Route cbor_route("/api/state.cbor", HttpMethod::Get, get_cbor, private_http,
-	    authenticated_http);
-	Route event_route("/events", HttpMethod::Get, open_events, private_http,
-	    authenticated_http);
+	Route state_route("/api/state", HttpMethod::Get, get_snapshot, {}, authenticated_http, {}, private_http);
+	Route cbor_route("/api/state.cbor", HttpMethod::Get, get_cbor, {}, authenticated_http, {}, private_http);
+	Route event_route("/events", HttpMethod::Get, open_events, {}, authenticated_http, {}, private_http);
 	SendResult json(Response &r, const Value &v, unsigned status = 200)
 	{
 		auto s = lvgl_cbor::data_value_json(v);
@@ -308,10 +307,9 @@ namespace
 		return json(r, Value::Object{{"queued", true}}, 202);
 	}
 
-	Route tpms_route("/api/tpms", HttpMethod::Get, get_tpms, private_http,
-	    authenticated_http);
+	Route tpms_route("/api/tpms", HttpMethod::Get, get_tpms, {}, authenticated_http, {}, private_http);
 	Route search_route("/api/tpms/search", HttpMethod::Post, search_tpms,
-	    private_http, authenticated_http);
+	    {}, authenticated_http, {}, private_http);
 	SendResult get_operation(Request &q, Response &r)
 	{
 		auto id = q.query("id");
@@ -374,19 +372,15 @@ namespace
 	}
 
 	Route research_route("/api/research", HttpMethod::Get, get_research,
-	    private_http, authenticated_http);
-	Route settings_get("/api/settings", HttpMethod::Get, get_settings, private_http,
-	    authenticated_http);
+	    {}, authenticated_http, {}, private_http);
+	Route settings_get("/api/settings", HttpMethod::Get, get_settings, {}, authenticated_http, {}, private_http);
 	Route settings_post("/api/settings", HttpMethod::Post, post_settings,
-	    private_http, authenticated_http);
+	    {}, authenticated_http, {}, private_http);
 	Route operation_route("/api/operation", HttpMethod::Get, get_operation,
-	    private_http, authenticated_http);
-	Route files_route("/api/files", HttpMethod::Get, get_files, private_http,
-	    authenticated_http);
-	Route file_route("/api/file", HttpMethod::Get, get_file, private_http,
-	    authenticated_http);
-	Route scan_route("/api/scan", HttpMethod::Post, post_scan, private_http,
-	    authenticated_http);
+	    {}, authenticated_http, {}, private_http);
+	Route files_route("/api/files", HttpMethod::Get, get_files, {}, authenticated_http, {}, private_http);
+	Route file_route("/api/file", HttpMethod::Get, get_file, {}, authenticated_http, {}, private_http);
+	Route scan_route("/api/scan", HttpMethod::Post, post_scan, {}, authenticated_http, {}, private_http);
 	SendResult display_get(Request &q, Response &r)
 	{
 		auto offset = q.query("offset");
@@ -418,10 +412,9 @@ namespace
 		return json(r, Value::Object{{"queued", true}}, 202);
 	}
 
-	Route display_route("/api/display", HttpMethod::Get, display_get, private_http,
-	    authenticated_http);
+	Route display_route("/api/display", HttpMethod::Get, display_get, {}, authenticated_http, {}, private_http);
 	Route display_command("/api/display", HttpMethod::Post, display_post,
-	    private_http, authenticated_http);
+	    {}, authenticated_http, {}, private_http);
 	SendResult wifi_post(Request &q, Response &r)
 	{
 		Value v; std::string error; auto body = q.body();
@@ -465,13 +458,21 @@ namespace
 		return json(r, wifi_operation(id ? strtoul(std::string(*id).c_str(), nullptr, 10) : 0));
 	}
 
-	Route wifi_config_read("/api/wifi/config", HttpMethod::Get, wifi_config_get, private_http, authenticated_http);
-	Route wifi_config_write("/api/wifi/config", HttpMethod::Post, wifi_config_post, private_http, authenticated_http);
-	Route wifi_result("/api/wifi/operation", HttpMethod::Get, wifi_config_operation, private_http, authenticated_http);
+	Route wifi_config_read("/api/wifi/config", HttpMethod::Get, wifi_config_get, {}, authenticated_http, {}, private_http);
+	Route wifi_config_write("/api/wifi/config", HttpMethod::Post, wifi_config_post, {}, authenticated_http, {}, private_http);
+	Route wifi_result("/api/wifi/operation", HttpMethod::Get, wifi_config_operation, {}, authenticated_http, {}, private_http);
 #endif
-	Route wifi_command("/api/wifi", HttpMethod::Post, wifi_post, private_http, authenticated_http);
+	Route wifi_command("/api/wifi", HttpMethod::Post, wifi_post, {}, authenticated_http, {}, private_http);
+	SendResult boot_service_post(Response &r)
+	{
+		const bool queued = application::request_boot_service();
+		return json(r, Value::Object{{"queued", queued}}, queued ? 202 : 409);
+	}
+
+	Route boot_service_route("/api/bootloader", HttpMethod::Post, boot_service_post,
+		{}, authenticated_http, {}, private_http);
 	HandlerBase *const routes[]{
-		&wifi_command,
+		&wifi_command, &boot_service_route,
 #if NAWFSTORE_WITH_WEB
 		&wifi_config_read, &wifi_config_write, &wifi_result, &setup_page,
 #endif
@@ -671,6 +672,12 @@ application::Value web_status()
 }
 
 // Bounded console-only loopback check, independent of AP isolation and PC routes.
+std::string web_application_snapshot()
+{
+	std::lock_guard lock(snapshots_mutex);
+	return snapshot_json;
+}
+
 application::Value web_probe()
 {
 	using Value = application::Value;
@@ -768,12 +775,14 @@ void publish_web(const application::State &state)
 		{"sensorSet", state.settings.active},
 		{"settingsRevision", state.settings.revision},
 		{"storage", application::storage_status()},
+		{"signal", application::signal_status(state)},
+		{"bootloader", application::boot_service_status()},
 		{"wifi", state.wifi},
 		{"web", web},
 		{"ble", state.ble},
 		{"bleScanTiming", state.ble},
 		{"scanMode", state.scan_mode},
-		{"unixSeconds", int64_t(time(nullptr))},
+		{"unixSeconds", application::signal_utc_ms() / 1000},
 		{"mainTick", state.main_tick},
 		{"webTick", state.web_tick},
 		{"sensors", sensors},

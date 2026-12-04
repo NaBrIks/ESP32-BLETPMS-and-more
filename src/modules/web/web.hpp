@@ -11,3 +11,4 @@ void web_request(bool enabled);
 application::Value web_status();
 void publish_web(const application::State &state);
 application::Value web_probe();
+std::string web_application_snapshot();

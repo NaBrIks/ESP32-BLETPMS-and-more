@@ -1,10 +1,14 @@
 cmake_minimum_required(VERSION 3.16)
 set(APP_BOARD "lcd7" CACHE STRING "lcd7, lilygo or headless")
-if(APP_BOARD STREQUAL "lcd7" OR APP_BOARD STREQUAL "lilygo")
+if(APP_BOARD STREQUAL "lcd7" OR APP_BOARD STREQUAL "lilygo" OR APP_S3_N16R8)
     set(SDKCONFIG_DEFAULTS "sdkconfig.defaults;sdkconfig.s3.defaults")
 endif()
+if(APP_S3_N16R8)
+    list(APPEND SDKCONFIG_DEFAULTS sdkconfig.antenna.defaults)
+endif()
+set(NAWFSTORE_COMPONENT_DIR "${CMAKE_CURRENT_LIST_DIR}/../NaWFstore" CACHE PATH "NaWFstore checkout")
 set(EXTRA_COMPONENT_DIRS
-    "${CMAKE_CURRENT_LIST_DIR}/lib/NaWFstore"
+    "${NAWFSTORE_COMPONENT_DIR}"
     "${CMAKE_CURRENT_LIST_DIR}/src")
 set(LVGL_CBOR_PROJECT_SERVICE ON CACHE BOOL "Load the application UI project from firmware" FORCE)
 # Use the manifest's registry component names in both CMake expansion phases.

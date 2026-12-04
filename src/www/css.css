@@ -501,3 +501,5 @@ tpms-sensor{display:inline-block;vertical-align:top;width:76px;flex:none}
 .radio-settings{flex:none;width:620px;max-width:100%}.radio-settings table{min-width:370px}.radio-settings input[type=number]{width:90px}.radio-settings .invalid{outline:1px solid var(--lu-danger,#c00)}
 
 .scheme-buttons{white-space:normal}.scheme-buttons button{margin:2px}.scheme-buttons button[aria-pressed=true]{outline:1px solid var(--lu-primary);outline-offset:-1px}
+
+.signal-panel{flex:none}.signal-panel .panel-header{flex-wrap:wrap;gap:6px}.signal-panel input{width:140px;min-width:80px}.signal-panel .table-scroll{max-height:180px}.signal-table{min-width:980px}.signal-panel label{white-space:nowrap}

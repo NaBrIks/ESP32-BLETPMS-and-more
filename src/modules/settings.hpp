@@ -32,6 +32,8 @@ namespace application
 		uint32_t wifi_window_seconds{}; // zero: no automatic stop
 		uint32_t ble_interval_ms{80}, ble_window_ms{80};
 		std::string native_theme{"cream"};
+		std::string signal_label{"baseline"};
+		uint32_t signal_run{};
 		std::string active;
 		std::vector<KnownSensor> known;
 		std::vector<Vehicle> garage;
@@ -53,6 +55,7 @@ namespace application
 	uint32_t submit_command(std::string body); // zero: bounded queue full
 	Value command_status(uint32_t id);
 	void journal(std::string line); // bounded, non-blocking, no GAP callback use
+	void signal_journal(std::string line);
 	Value files_list();
 	bool file_read(const std::string &name, size_t offset, std::string &out,
 	    size_t &total);

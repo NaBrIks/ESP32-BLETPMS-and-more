@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Oleg Kozhevnikov
 // SPDX-License-Identifier: MIT
 #include "tpms.hpp"
+#include "signal.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -11,6 +12,7 @@ namespace application
 	namespace
 	{
 		std::atomic<int> requested_search{-1};
+		uint32_t known_reports{};
 		std::string printed(uint32_t code)
 		{
 			char b[16];
@@ -28,6 +30,11 @@ namespace application
 		}
 
 	} // namespace
+	uint32_t tpms_known_reports()
+	{
+		return known_reports;
+	}
+
 	void request_tpms_search(bool active)
 	{
 		requested_search.store(active ? 1 : 0);
@@ -55,6 +62,9 @@ namespace application
 	{
 #if APP_TPMS_BLE_TOMTOM
 		const auto code = printed_sensor_code(p.sensor_address());
+		if(registered(s.settings, code)) ++known_reports;
+
+		signal_observe(s, code, v.rssi, v.time_ms, p.pressure_pa(), p.temperature_centi_c(), v.address.text());
 		std::string key = "tpms.ble.";
 		for(auto byte : v.address.bytes)
 		{

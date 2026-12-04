@@ -1,6 +1,6 @@
 if(CMAKE_BUILD_EARLY_EXPANSION)
     idf_component_register(PRIV_REQUIRES NaWFstore nabtools nacboruiforlvgl nawserver esp_lcd esp_wifi
-        esp_event esp_netif nvs_flash esp_timer driver spiffs json espressif__cbor espressif__esp_lcd_touch espressif__esp_lcd_touch_gt911)
+        app_update esp_event esp_netif nvs_flash esp_timer driver spiffs json espressif__cbor espressif__esp_lcd_touch espressif__esp_lcd_touch_gt911)
     return()
 endif()
 idf_component_get_property(ui_component_dir nacboruiforlvgl COMPONENT_DIR)
@@ -18,11 +18,11 @@ else()
     message(FATAL_ERROR "Unknown APP_BOARD")
 endif()
 idf_component_register(
-    SRCS main.cpp modules/composition_root.cpp modules/settings.cpp modules/tpms.cpp modules/ble/ble.cpp
+    SRCS main.cpp modules/composition_root.cpp modules/boot_service.cpp modules/settings.cpp modules/tpms.cpp modules/signal.cpp modules/ble/ble.cpp
          modules/wifi/wifi.cpp modules/web/web.cpp modules/diagnostic/diagnostic.cpp ${display_sources}
     INCLUDE_DIRS . "${appearance_dir}"
     PRIV_REQUIRES NaWFstore nabtools nacboruiforlvgl nawserver esp_lcd esp_wifi
-                  esp_event esp_netif nvs_flash esp_timer driver spiffs json espressif__cbor ${display_requirements}
+                  app_update esp_event esp_netif nvs_flash esp_timer driver spiffs json espressif__cbor ${display_requirements}
     EMBED_TXTFILES www/index.html www/ble.html www/css.css
     EMBED_FILES ui/project.cbor ui/appearance.cbor)
 target_compile_features(${COMPONENT_LIB} PRIVATE cxx_std_20)

@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+using esp_err_t = int;
+constexpr int ESP_OK = 0, ESP_ERR_NOT_FOUND = 1;
+const char *esp_err_to_name(esp_err_t);

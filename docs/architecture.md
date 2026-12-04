@@ -4,6 +4,16 @@ The root directory contains independent repositories. This application composes 
 
 One application task polls BtEngine, copies committed settings, publishes DataRegistry values and runs LVGL. SDK Wi-Fi callbacks publish an atomic address. HTTP reads owned snapshots under a mutex and submits bounded commands; it never borrows mutable Bluetooth/LVGL state. A separate storage task handles the shared filesystem and commits; see [storage.md](storage.md).
 
+Protected HTTP routes install Basic authentication and access checks in their
+header pipelines (`makeHeaderChain`). The server authorizes before admitting a
+request body; a body-only authentication chain is too late for that contract.
+
+`signal.cpp` observes each parsed TomTom report in the application owner context,
+maintains bounded per-run RSSI statistics and queues the dedicated `tpms.rssi.*`
+journal. It never writes flash in the Bluetooth callback. The headless N16R8
+board profile shares this runtime with display boards; its RGB status indicator
+is isolated in the board adapter. See [antenna comparisons](antenna-test.md).
+
 The TCP listener binds all IPv4 interfaces. NaWServer handles listener failures with a bounded retry delay, independently of Wi-Fi profiles or SDK link events. The application retries initial HTTP startup every five seconds without resetting Bluetooth reception. Backend state, last failure/native error and recovery counters are published in the `web` snapshot and journaled on change. `wifi web` is an application console diagnostic: it samples that status and performs a bounded loopback HTTP request, distinguishing a live server from LAN routing/client isolation problems. This does not prove remote reachability. Wi-Fi transitions record address changes, disconnect reasons, monotonic time and the current wall clock (which may still be unsynchronized).
 
 An application-owned web lifecycle task reconciles manual enable intent with the enabled network mask. Wi-Fi station intent and active SoftAP have separate bits; a future Ethernet adapter can publish its bit through `web_network_enabled`. Temporary station disconnection keeps the service available. With all network bits disabled, publication is quiesced before stopping SSE, HTTP/WS and the transport; failed cleanup retains ownership for retry. Successful shutdown releases web snapshots and runtime buffers. The lifecycle owner sleeps on task notifications while stable, and never joins server tasks from the BLE/LVGL loop or an HTTP callback. The system TCP/IP stack is not suspended.
@@ -32,7 +42,7 @@ NaWServer serves assets and JSON/CBOR state, WS snapshots/diagnostic echo and bo
 
 `/api/display` exposes bounded diagnostics of the actual CBOR runtime and can dispatch page-button events through its existing CBOR handlers in the UI task. Optional LCD7 capture is the full RGB565 framebuffer, chunked for inspection; it proves rendered memory, not physical LCD acceptance. This route is authenticated like the other HTTP diagnostics.
 
-Wi-Fi uses the independently extractable `lib/NaWFstore` component. Its portable manager owns profiles, priority-based retry, runtime enable windows and SoftAP sessions through injected storage, radio and clock interfaces. ESP-IDF adapters implement the radio and a versioned two-slot configuration in the existing NVS partition, namespace `nawfstore`. The SDK uses RAM credential storage; profiles are persisted only by NaWFstore. An ignored application header supplies first-use defaults only when no configuration exists. An intentionally saved empty list is retained. No automatic erase or repartitioning is performed.
+Wi-Fi uses the independent sibling `NaWFstore` component. Its portable manager owns profiles, priority-based retry, runtime enable windows and SoftAP sessions through injected storage, radio and clock interfaces. ESP-IDF adapters implement the radio and a versioned two-slot configuration in the existing NVS partition, namespace `nawfstore`. The SDK uses RAM credential storage; profiles are persisted only by NaWFstore. An ignored application header supplies first-use defaults only when no configuration exists. An intentionally saved empty list is retained. No automatic erase or repartitioning is performed.
 
 The application facade serializes console, authenticated HTTP and CBOR action commands in a bounded queue serviced by a dedicated owner task. Public snapshots omit passwords; AP session credentials are available explicitly through the local console and native setup display. The legacy FS Wi-Fi fields seed startup policy once; later changes to those fields remain application requests, while subsequent boots load NaWFstore's NVS policy. The firmware does not generate fake measurements or timed reboots. Firmware updates preserve NVS and the existing shared partition. Build profiles are application board choices, not evidence of hardware validation.
 

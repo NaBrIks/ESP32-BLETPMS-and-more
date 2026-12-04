@@ -26,7 +26,14 @@ Profiles: `s3-lcd7` (800×480), `lilygo-t-display-s3` (320×170) and
 flashing. Preserve NVS and the existing final 4 MiB project filesystem;
 do not erase flash or upload a replacement filesystem image.
 
-Wi-Fi profiles are saved by [NaWFstore](lib/NaWFstore/README.md) in NVS and can
+`s3-antenna` adds the N16R8 external-antenna DevKitC profile. Home shows
+per-wheel RSSI statistics and a run label; a separate bounded JSONL journal
+records every received TomTom report with NTP/monotonic time. See the
+[antenna test procedure](docs/antenna-test.md).
+
+Build with the sibling [NaWFstore](https://github.com/NaBrIks/NaWFstore) checkout, or set the CMake cache path
+`NAWFSTORE_COMPONENT_DIR`. NaWFstore saves five new Wi-Fi profiles in NVS and
+retains older installations with up to eight profiles. Profiles can
 be changed without reflashing: use `wifi help` on the 115200-baud console or
 the authenticated `/setup` page. The native Settings page has an `AP 5 min`
 button and shows the temporary access point's connection details. Private
