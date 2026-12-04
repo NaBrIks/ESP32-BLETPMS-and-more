@@ -42,7 +42,7 @@ json
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Run Web Server",
-      "program": "${workspaceFolder}/MyWebServer/bin/Debug/net8.0/MyWebServer.dll",
+      "program": "${workspaceFolder}/MyWebServer/bin/Debug/net11.0/MyWebServer.dll",
       "args": [],
       "cwd": "${workspaceFolder}/MyWebServer",
       "stopAtEntry": false,
