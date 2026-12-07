@@ -1,8 +1,8 @@
-# ESP32-BLETPMS-and-more
+# NaDash
 
 English | [Русский](Readme.ru.md)
 
-An ESP32 TPMS application built on three independent libraries: NaBTools for
+An ESP32 vehicle dashboard and TPMS application (formerly `ESP32-BLETPMS-and-more`) built on three independent libraries: NaBTools for
 Bluetooth, NaCBORUIforLVGL for CBOR-defined screens and bindings, and NaWServer
 for HTTP, WebSocket and SSE. Application settings, vehicle layouts, sensor
 assignments and board integration live here. There are no local library copies.

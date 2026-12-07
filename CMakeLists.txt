@@ -23,7 +23,7 @@ if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
     endforeach()
 endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(Auto_BLETPMS_ELM327)
+project(NaDash)
 if("$ENV{IDF_COMPONENT_MANAGER}" STREQUAL "0")
     # This dependency normally comes from the GT911 component manifest.
     idf_component_get_property(gt911_lib espressif__esp_lcd_touch_gt911 COMPONENT_LIB)

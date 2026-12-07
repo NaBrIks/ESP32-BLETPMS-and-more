@@ -1,8 +1,8 @@
-# ESP32-BLETPMS-and-more
+# NaDash
 
 [English](Readme.md) | Русский
 
-Прикладной TPMS-приёмник на трёх самостоятельных переиспользуемых библиотеках: NaBTools (Bluetooth), NaCBORUIforLVGL (CBOR-интерфейс) и NaWServer (HTTP/WS/SSE). Локальных копий библиотек в `lib` нет. См. [архитектуру](docs/architecture.md), [хранилище](docs/storage.md) и [происхождение исходников](PROVENANCE.md).
+Бортовая панель и прикладной TPMS-приёмник на ESP32 (ранее `ESP32-BLETPMS-and-more`) на трёх самостоятельных переиспользуемых библиотеках: NaBTools (Bluetooth), NaCBORUIforLVGL (CBOR-интерфейс) и NaWServer (HTTP/WS/SSE). Локальных копий библиотек в `lib` нет. См. [архитектуру](docs/architecture.md), [хранилище](docs/storage.md) и [происхождение исходников](PROVENANCE.md).
 
 ## Сборка
 
